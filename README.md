@@ -6,13 +6,20 @@ separate Loki instance. Collectors are optional. No account is required.
 
 ## Quick start
 
-On a trusted Linux Docker host with Compose v2, review the socket warning below, then run
+On a trusted Linux x86-64 host with Docker Compose v2, review the socket
+warning below. Run these commands in a new directory. The release file
+selects the tested GHCR image by digest. No source checkout is needed.
 
 ```sh
-docker compose up -d --build
+curl -fLO https://github.com/tiinno/pulse-community/releases/download/v0.1.0/compose.yaml
+docker compose up -d
 curl -fsS http://127.0.0.1:9817/health
 curl -fsS http://127.0.0.1:9817/metrics
 ```
+
+For the versioned image alone, run `docker pull ghcr.io/tiinno/pulse-community:v0.1.0`.
+To build locally or use the optional overlays below, clone this repository,
+check out `v0.1.0` and use `docker compose up -d --build` with the source Compose file.
 
 Allow a few seconds for the first CPU sample. The default Compose file uses
 host networking, mounts host counters read-only and measures the filesystem

@@ -23,3 +23,38 @@ jobs:
           persist-credentials: false
       - name: Run security checks
         run: bash ci/security.sh "${{ matrix.check }}"
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.repository == 'tiinno/pulse-community'
+    needs: audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify release tag and source
+        run: |
+          set -euo pipefail
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$GITHUB_REF_NAME" == "v$version" ]]
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+      - name: Build, scan and test the exact release image
+        env:
+          KEEP_RELEASE_IMAGE: "1"
+        run: bash ci/security.sh container
+      - name: Push verified image to GHCR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          image=ghcr.io/tiinno/pulse-community
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          docker tag pulse-community:verified "$image:$GITHUB_REF_NAME"
+          docker push "$image:$GITHUB_REF_NAME"
+          docker tag pulse-community:verified "$image:latest"
+          docker push "$image:latest"

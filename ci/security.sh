@@ -63,7 +63,12 @@ case "${1:-}" in
     export TRIVY_DISABLE_TELEMETRY=true
     "$tools/trivy" config --exit-code 1 Dockerfile
     export PULSE_TEST_IMAGE="pulse-community:ci-${GITHUB_RUN_ID:-$BASHPID}-${GITHUB_RUN_ATTEMPT:-1}"
-    docker buildx build --load --pull --progress=plain --no-cache-filter runtime -t "$PULSE_TEST_IMAGE" .
+    docker buildx build --load --pull --progress=plain --no-cache-filter runtime \
+      --label org.opencontainers.image.source=https://github.com/tiinno/pulse-community \
+      --label org.opencontainers.image.licenses=Apache-2.0 \
+      --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
+      --label "org.opencontainers.image.version=${GITHUB_REF_NAME:-local}" \
+      -t "$PULSE_TEST_IMAGE" .
     trap 'docker image rm "$PULSE_TEST_IMAGE" >/dev/null; rm -rf -- "$tools"' EXIT
     docker save --output "$tools/image.tar" "$PULSE_TEST_IMAGE"
     "$tools/trivy" image --input "$tools/image.tar" --offline-scan --no-progress \
@@ -75,6 +80,9 @@ case "${1:-}" in
     export PULSE_FIXTURE_IMAGE=python@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
     docker pull "$PULSE_FIXTURE_IMAGE"
     python3 -B tests/broker_isolation.py
+    if [[ ${KEEP_RELEASE_IMAGE:-} == 1 ]]; then
+      docker tag "$PULSE_TEST_IMAGE" pulse-community:verified
+    fi
     ;;
   rust)
     docker buildx build --pull --progress=plain --target checks \
