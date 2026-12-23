@@ -24,7 +24,7 @@
 
 ## Quick start
 
-Run one Pulse container on a **Linux x86-64** host with Docker Engine, BuildKit,
+Run one Pulse container on a **Linux x86-64** host with Docker Engine,
 Docker Compose v2 and curl. Keep your existing Prometheus, Grafana and Loki.
 The Compose file starts only Pulse.
 
@@ -33,13 +33,12 @@ The Compose file starts only Pulse.
 > read-only mount still allows privileged Docker API calls. For host metrics
 > alone, [run without the socket](#native-setup).
 
-**1. Start Pulse** in an empty directory. The [Compose file](https://github.com/tiinno/pulse-community/releases/download/v0.1.0/compose.yaml)
-builds the image from the pinned v0.1.0 source. The first build can take a few
-minutes. You need neither a registry login nor a local Rust toolchain.
+**1. Start Pulse** in an empty directory. The [Compose file](https://github.com/tiinno/pulse-community/releases/download/v0.1.0/compose.ghcr.yaml)
+pulls the [public v0.1.0 image](https://github.com/tiinno/pulse-community/pkgs/container/pulse-community)
+by digest. No login, source checkout or local build is required.
 
 ```sh
-curl -fLO https://github.com/tiinno/pulse-community/releases/download/v0.1.0/compose.yaml
-docker compose config --quiet
+curl -fsSL https://github.com/tiinno/pulse-community/releases/download/v0.1.0/compose.ghcr.yaml -o compose.yaml
 docker compose up -d --wait
 ```
 
@@ -53,6 +52,17 @@ curl -fsS http://127.0.0.1:9817/metrics | grep '^tiinno_pulse_docker_up '
 Expect `ok` and `tiinno_pulse_docker_up 1`. The endpoints have no authentication.
 Keep the default loopback binding. To stop Pulse, run `docker compose down` in
 the same directory.
+
+### Using your own deployment
+
+Pull the image directly if you already manage your own container configuration.
+
+```sh
+docker pull ghcr.io/tiinno/pulse-community:v0.1.0
+```
+
+Use the [Compose file](https://github.com/tiinno/pulse-community/releases/download/v0.1.0/compose.ghcr.yaml)
+as a reference for host mounts, networking and the Docker collector.
 
 ## What you can monitor
 
@@ -108,7 +118,7 @@ cargo run --locked --release
 - **Health is OK but a collector is down.** Check the corresponding `_up` metric and [configuration](docs/configuration.md). Health checks only the process.
 - **Metrics return HTTP 503.** Wait for the first CPU sample. If it persists, check host mounts and `docker compose logs pulse`.
 - **Docker socket rejected.** Check its ownership, permissions and read-only mount. Never make it world-writable.
-- **Registry asks for a login.** Use the source-build instructions above. Anonymous GHCR pulls are currently unavailable.
+- **GHCR is unreachable.** Download the [source-build Compose file](https://github.com/tiinno/pulse-community/releases/download/v0.1.0/compose.yaml) instead. It requires BuildKit and builds from the pinned release source.
 
 ## Contributing and security
 
