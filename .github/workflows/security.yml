@@ -22,6 +22,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Run security checks
+        env:
+          REQUIRE_REVIEW: ${{ github.repository == 'tiinno/pulse-community' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) && matrix.check == 'container' && '1' || '0' }}
+          REVIEWED_HEAD: ${{ vars.REVIEWED_HEAD }}
+          BLOCKED_DIGESTS: ${{ github.event_name != 'pull_request' && matrix.check == 'container' && secrets.BLOCKED_DIGESTS || '' }}
         run: bash ci/security.sh "${{ matrix.check }}"
   publish:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.repository == 'tiinno/pulse-community'
@@ -29,7 +33,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
-      contents: read
+      contents: write
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -42,19 +46,34 @@ jobs:
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
           [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$GITHUB_REF_NAME" == "v$version" ]]
           test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+          test "$(git rev-parse HEAD)" = "$REVIEWED_HEAD"
+        env:
+          REVIEWED_HEAD: ${{ vars.REVIEWED_HEAD }}
       - name: Build, scan and test the exact release image
         env:
           KEEP_RELEASE_IMAGE: "1"
+          REQUIRE_REVIEW: "1"
+          REVIEWED_HEAD: ${{ vars.REVIEWED_HEAD }}
+          BLOCKED_DIGESTS: ${{ secrets.BLOCKED_DIGESTS }}
         run: bash ci/security.sh container
-      - name: Push verified image to GHCR
+      - name: Publish verified image and release files
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           image=ghcr.io/tiinno/pulse-community
+          test "$(docker image inspect --format '{{.Id}}' pulse-community:verified)" = "$VERIFIED_ID"
+          python3 -B -c 'from ci.distribution import check_assets, Path; import os; check_assets(Path(os.environ["RUNNER_TEMP"]) / "release", lambda _: None)'
+          cd "$RUNNER_TEMP/release"
+          sha256sum --strict --check SHA256SUMS
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq ".[] | select(.tag_name == \"$GITHUB_REF_NAME\") | .id")
+          test -z "$existing"
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           trap 'docker logout ghcr.io' EXIT
-          docker tag pulse-community:verified "$image:$GITHUB_REF_NAME"
+          docker tag "$VERIFIED_ID" "$image:$GITHUB_REF_NAME"
           docker push "$image:$GITHUB_REF_NAME"
-          docker tag pulse-community:verified "$image:latest"
+          docker tag "$VERIFIED_ID" "$image:latest"
           docker push "$image:latest"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "$GITHUB_REF_NAME" --notes "Use compose.ghcr.yaml on a trusted Linux host. Review the Docker socket mount before starting." \
+            compose.ghcr.yaml host.json LICENSE SHA256SUMS

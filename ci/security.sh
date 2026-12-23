@@ -33,11 +33,16 @@ if [[ ${1:-} == rust || ${1:-} == container ]] && ! docker buildx version >/dev/
   docker buildx version
 fi
 
-case "${1:-}" in
-  history)
+install_gitleaks() {
     download https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
       551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb gitleaks.tgz
     tar -xzf "$tools/gitleaks.tgz" -C "$tools" gitleaks
+}
+
+case "${1:-}" in
+  history)
+    python3 -B ci/test_distribution.py
+    install_gitleaks
     "$tools/gitleaks" git --redact=100 --log-opts=--all --no-banner .
     ;;
   dependencies)
@@ -71,6 +76,9 @@ case "${1:-}" in
       -t "$PULSE_TEST_IMAGE" .
     trap 'docker image rm "$PULSE_TEST_IMAGE" >/dev/null; rm -rf -- "$tools"' EXIT
     docker save --output "$tools/image.tar" "$PULSE_TEST_IMAGE"
+    install_gitleaks
+    id=$(docker image inspect --format '{{.Id}}' "$PULSE_TEST_IMAGE")
+    python3 -B ci/distribution.py "$tools/image.tar" "$id" "$tools/release" "$tools/gitleaks"
     "$tools/trivy" image --input "$tools/image.tar" --offline-scan --no-progress \
       --scanners vuln,secret --format json --output "$tools/image.json"
     jq -r '.Results[] | .Vulnerabilities[]? | [.VulnerabilityID, .PkgName, .Severity] | @tsv' "$tools/image.json"
@@ -81,7 +89,10 @@ case "${1:-}" in
     docker pull "$PULSE_FIXTURE_IMAGE"
     python3 -B tests/broker_isolation.py
     if [[ ${KEEP_RELEASE_IMAGE:-} == 1 ]]; then
-      docker tag "$PULSE_TEST_IMAGE" pulse-community:verified
+      test "$REQUIRE_REVIEW" = 1
+      docker tag "$id" pulse-community:verified
+      mv "$tools/release" "$RUNNER_TEMP/release"
+      echo "VERIFIED_ID=$id" >> "$GITHUB_ENV"
     fi
     ;;
   rust)
