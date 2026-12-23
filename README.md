@@ -1,106 +1,87 @@
 # Tiinno Pulse Community
 
-A small Rust agent for Linux hosts. One container exposes Prometheus metrics
-for the host, Docker, PostgreSQL and Redis. Send selected Docker logs to a
-separate Loki instance. Collectors are optional. No account is required.
+[![Security CI](https://github.com/tiinno/pulse-community/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/tiinno/pulse-community/actions/workflows/security.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
+Monitor a Linux host and its Docker containers with one Rust agent. Pulse exposes
+Prometheus metrics on `127.0.0.1:9817` and can forward selected Docker logs to Loki.
+Keep using your existing Prometheus, Loki and Grafana for storage and dashboards.
+
+[Quick start](#quick-start) · [Configuration](docs/configuration.md) · [Grafana dashboard](dashboards/host.json) · [Releases](https://github.com/tiinno/pulse-community/releases) · [Security](SECURITY.md)
+
+| Source | What Pulse reports | Enabled by default in Compose |
+| --- | --- | --- |
+| Linux | CPU usage, available and total memory, filesystem capacity, network byte counters | Yes |
+| Docker | Container state, CPU cores and memory by name and ID | Yes |
+| PostgreSQL and Redis | Database size, connections and activity, Redis memory and key counts | No |
+| HTTP and backups | Local HTTP response and latency, backup marker age and size | No |
+| Docker logs | Selected log streams sent to Loki with persistent read offsets | No |
 
 ## Quick start
 
-On a trusted Linux x86-64 host with Docker Compose v2, review the socket
-warning below. Run these commands in a new directory. The release file
-selects the tested GHCR image by digest. No source checkout is needed.
+Use Linux x86-64 with Docker Engine, BuildKit, Docker Compose v2 and curl.
+The standalone file builds from the public source pinned to v0.1.0. Allow
+several minutes for the first build. No registry login or local Rust install is needed.
+
+> [!WARNING]
+> The default setup mounts the Docker socket. Pulse requests reads only, but
+> the mount itself cannot enforce Docker API permissions. Use a trusted host.
+> For host metrics without socket access, use the [native setup](#native-setup).
+
+In an empty directory, download and review the [Compose file](https://github.com/tiinno/pulse-community/releases/download/v0.1.0/compose.yaml).
 
 ```sh
 curl -fLO https://github.com/tiinno/pulse-community/releases/download/v0.1.0/compose.yaml
-docker compose up -d
+docker compose config --quiet
+docker compose up -d --wait
 curl -fsS http://127.0.0.1:9817/health
 curl -fsS http://127.0.0.1:9817/metrics
 ```
 
-For the versioned image alone, run `docker pull ghcr.io/tiinno/pulse-community:v0.1.0`.
-To build locally or use the optional overlays below, clone this repository,
-check out `v0.1.0` and use `docker compose up -d --build` with the source Compose file.
+Expect `ok` from the health endpoint. Check `tiinno_pulse_docker_up 1` in
+the metrics response to confirm Docker access. Run `docker compose down`
+in the same directory to stop Pulse. On Docker Desktop, host metrics describe the Linux VM.
 
-Allow a few seconds for the first CPU sample. The default Compose file uses
-host networking, mounts host counters read-only and measures the filesystem
-containing /etc/issue. Set PULSE_DISK_ANCHOR to an existing file on a different
-filesystem to change it. Network byte counters describe the Linux host network
-namespace and are omitted with the private bridge overlay. Docker Desktop
-reports its Linux VM. Use `docker compose down` to stop without deleting offsets.
+## Connect Prometheus and Grafana
 
-For a native process without Docker access run `cargo run --locked`.
-Scrape 127.0.0.1:9817 every 15 seconds from the same host or namespace.
-Import [the sample dashboard](dashboards/host.json) in Grafana and choose
-your Prometheus datasource. Network rate panels need two or more samples.
-Check individual collector metrics ending in _up. The health endpoint reports
-process availability only.
+Add this job under `scrape_configs` when Prometheus shares the host network namespace.
+For a separate container, see [private networking](docs/configuration.md#private-network).
 
-## Optional integrations
+```yaml
+- job_name: pulse
+  scrape_interval: 15s
+  static_configs:
+    - targets: ["127.0.0.1:9817"]
+```
 
-Pass variables through the shell or an untracked local .env file.
-Use dedicated read-only accounts. Do not put credentials in source control.
-Operators with Docker access can see container environment variables.
+Check `up{job="pulse"}` in Prometheus. Import [host.json](dashboards/host.json)
+in Grafana and select your Prometheus datasource. The six panels cover CPU,
+memory, disk, container memory, network receive and network transmit.
+Network rates require at least two samples.
 
-| Purpose | Configuration |
+| Question | PromQL |
 | --- | --- |
-| PostgreSQL | PULSE_POSTGRES_URL or PULSE_PG_PORT, PULSE_PG_DATABASE, PULSE_PG_USER, PULSE_PG_PASSWORD |
-| Redis | PULSE_REDIS_URL or PULSE_REDIS_PORT, PULSE_REDIS_USER, PULSE_REDIS_PASSWORD |
-| Local HTTP probe | PULSE_HEALTH_PORT and optional PULSE_HEALTH_PATH (default /health) |
-| Backup freshness | Add compose.backup.yaml and set PULSE_BACKUP_PATH to a dedicated directory with a nonempty file named latest. Only size and modification time are checked. Default age limit is 86400 seconds. |
-| Docker logs | Add compose.loki.yaml, set PULSE_LOG_CONTAINERS to exact comma-separated names (up to 64) and PULSE_LOKI_URL to an HTTP endpoint ending in /loki/api/v1/push. Keep the offsets volume across restarts. |
+| What percentage of CPU is busy? | `100 * tiinno_pulse_cpu_usage_ratio` |
+| How many GiB are available on disk? | `tiinno_pulse_disk_available_bytes / 1024^3` |
+| Which containers are running? | `tiinno_pulse_container_state{state="running"} == 1` |
 
-A URL replaces the entire connection configuration. An invalid URL stops
-startup. Percent-encode user info and database names. Example shapes only
+## Native setup
 
-```text
-PULSE_POSTGRES_URL=postgresql://monitor:example@127.0.0.1:5432/postgres?sslmode=disable
-PULSE_REDIS_URL=redis://monitor:example@127.0.0.1:6379/0
-```
-
-Use loopback or a trusted isolated Docker network. TLS is unsupported.
-PostgreSQL activity needs pg_read_all_stats. Redis uses INFO and database 0.
-For a bridge, set PULSE_NETWORK to an existing private network and layer
-compose.network.yaml. Use service names in URLs or PULSE_PG_HOST and
-PULSE_REDIS_HOST. Metrics listen on all container interfaces in this mode.
-Do not publish the port or join an untrusted network.
-
-To ship logs to a local Loki on the host
+With Git and a current stable Rust toolchain, run the agent directly as a
+regular user. This starts host monitoring without mounting a Docker socket.
 
 ```sh
-export PULSE_LOG_CONTAINERS=web,api
-export PULSE_LOKI_URL=http://127.0.0.1:3100/loki/api/v1/push
-docker compose -f compose.yaml -f compose.loki.yaml up -d --build
+git clone --branch v0.1.0 --depth 1 https://github.com/tiinno/pulse-community.git
+cd pulse-community
+cargo run --locked --release
 ```
 
-Log shipping starts at discovery, uses full container IDs and adapts its
-polling window for quiet containers. Use non-TTY containers and a readable
-Docker logging driver. A keyword filter drops some sensitive lines. It cannot
-guarantee redaction. Only opt in sources safe for your Loki destination.
-Rotation, crashes and ambiguous delivery acknowledgements can cause loss or replay.
+## Troubleshooting
 
-## Security and development
+- **Health is OK but a collector is down.** Check the corresponding `_up` metric and [configuration](docs/configuration.md). Health checks only the process.
+- **Metrics return HTTP 503.** Wait for the first CPU sample. If it persists, check host mounts and `docker compose logs pulse`.
+- **Docker socket rejected.** Check its ownership, permissions and read-only mount. Never make it world-writable.
+- **Registry asks for a login.** Use the source-build instructions above. Anonymous GHCR pulls are currently unavailable.
 
-The internal broker requests only inventory, stats and selected log reads.
-The launcher drops privileges and separates the worker from the HTTP process.
-A read-only socket mount **does not restrict daemon API permissions**.
-A compromised worker could still control Docker. For stronger isolation,
-use a daemon authorization policy or compose.proxy.yaml with a restricted
-metrics socket (PULSE_PROXY_SOCKET and DOCKER_GID) and omit the log overlay.
-There is no built-in HTTP authentication.
-
-```sh
-cargo fmt --all --check
-cargo clippy --workspace --locked --all-targets -- -D warnings
-cargo test --workspace --locked
-docker build --target checks .
-docker build -t pulse-community:local .
-python3 tests/local_checks.py target/debug/tiinno-pulse
-python3 tests/broker_isolation.py
-python3 tests/databases.py
-```
-
-Use a disposable Docker host for integration tests. Pre-pull python:3.12-slim,
-postgres:17-alpine and redis:7.2. The database test reads the local Engine
-through the broker and runs isolated database fixtures.
-
-Licensed under [Apache-2.0](LICENSE).
+Read [CONTRIBUTING.md](CONTRIBUTING.md) to run tests or submit changes.
+Report vulnerabilities [privately](SECURITY.md). Licensed under [Apache-2.0](LICENSE).
