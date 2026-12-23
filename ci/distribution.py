@@ -26,6 +26,21 @@ def git(*args):
     return subprocess.check_output(["git", "-c", "core.fsmonitor=false", "--no-replace-objects", *args])
 
 
+# Match only the reviewed public GitHub noreply identity in Git's committer header.
+VERIFIED_COMMITTER = "51babd5620863766bcae0fbfe64ccb88b109b945b65c79f65c07117bf528e769"
+
+
+def commit_payload(data):
+    headers, separator, message = data.partition(b"\n\n")
+    lines = headers.split(b"\n")
+    for i, line in enumerate(lines):
+        match = re.fullmatch(rb"(committer .+) [0-9]+ [+-][0-9]{4}", line)
+        if match and digest(match[1]) == VERIFIED_COMMITTER:
+            lines[i] = b"committer [verified]"
+            break
+    return b"\n".join(lines) + separator + message
+
+
 def check_history(scan, approved):
     require(git("rev-parse", "--is-shallow-repository").strip() == b"false", "Incomplete history")
     if approved is not None:
@@ -33,8 +48,10 @@ def check_history(scan, approved):
         require(not git("rev-list", "--all", "--not", "HEAD"), "Unreviewed history")
     objects = git("rev-list", "--objects", "--no-object-names", "--all", "HEAD").splitlines()
     require(objects, "Empty history")
+    commits = set(git("rev-list", "--all", "HEAD").splitlines())
     for oid in set(objects):
-        scan(git("cat-file", "-p", oid.decode()))
+        data = git("cat-file", "-p", oid.decode())
+        scan(commit_payload(data) if oid in commits else data)
     for tag in git("tag", "--list").splitlines():
         require(re.fullmatch(rb"v[0-9]+\.[0-9]+\.[0-9]+", tag), "Unexpected tag")
         require(git("cat-file", "-t", "refs/tags/" + tag.decode()).strip() == b"commit",

@@ -30,6 +30,19 @@ class DistributionTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
 
+    def test_committer_only(self):
+        from unittest.mock import patch
+        identity = b"committer Example <canaryword@example.org>"
+        stamp = identity + b" 123 +0000"
+        with patch.object(gate, "VERIFIED_COMMITTER", gate.digest(identity)):
+            scan(gate.commit_payload(stamp + b"\n\nmessage"))
+            for data in (b"author" + stamp[9:], stamp + b"x", b"\n\n" + stamp,
+                         stamp + b"\n\ncanaryword", stamp.replace(b"Example", b"Other")):
+                with self.assertRaises(SystemExit):
+                    scan(gate.commit_payload(data))
+            with self.assertRaises(SystemExit):
+                scan(stamp)
+
     def test_deleted_content_and_stale_approval(self):
         self.addCleanup(os.chdir, Path.cwd())
         os.chdir(self.root)
