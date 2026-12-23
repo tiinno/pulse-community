@@ -29,3 +29,5 @@ python3 tests/databases.py
 The broker isolation test uses a mock Engine socket. The database integration
 test runs disposable PostgreSQL and Redis containers and reads Docker metrics
 through the local broker. Never run it against a shared production engine.
+
+Run all security checks before publishing.
