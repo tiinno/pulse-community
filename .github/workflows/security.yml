@@ -3,6 +3,12 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Leave empty for a dry run. To publish, enter the exact new tag (vX.Y.Z)."
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -27,8 +33,58 @@ jobs:
           REVIEWED_HEAD: ${{ vars.REVIEWED_HEAD }}
           BLOCKED_DIGESTS: ${{ github.event_name != 'pull_request' && matrix.check == 'container' && secrets.BLOCKED_DIGESTS || '' }}
         run: bash ci/security.sh "${{ matrix.check }}"
+  release-tag:
+    name: Verify release identity and prepare tag
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'tiinno/pulse-community'
+    needs: audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the reviewed source and requested version
+        env:
+          REVIEWED_HEAD: ${{ vars.REVIEWED_HEAD }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_SHA" = "$REVIEWED_HEAD"
+          test "$GITHUB_SHA" = "$(git rev-parse HEAD)"
+          version=$(python3 -I -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ -z "$VERSION" || "$VERSION" == "v$version" ]]
+      - name: Authenticate the release App with GitHub OIDC
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: Iv23li3ukEgnuz9NDHsK
+          permission-contents: write
+      - name: Verify installation and create a new tag only on explicit request
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          INSTALLATION: ${{ steps.app.outputs.installation-id }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          test "$INSTALLATION" = 196594200
+          scope=$(gh api installation/repositories --jq '.total_count == 1 and .repositories[0].id == 1508482461')
+          test "$scope" = true
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          test "$current" = "$GITHUB_SHA"
+          if [[ -z "$VERSION" ]]; then
+            echo "Dry run passed. No tag, package or release created."
+            exit 0
+          fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+            -f ref="refs/tags/$VERSION" -f sha="$GITHUB_SHA" --jq .ref
+
   publish:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.repository == 'tiinno/pulse-community'
+    if: github.event_name == 'push' && github.actor == 'tiinno-pulse-release[bot]' && startsWith(github.ref, 'refs/tags/v') && github.repository == 'tiinno/pulse-community'
     needs: audit
     runs-on: ubuntu-24.04
     timeout-minutes: 25
