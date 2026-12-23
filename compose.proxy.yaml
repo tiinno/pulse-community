@@ -1,0 +1,14 @@
+# Use only with a restricted external proxy. Never default to the raw Engine.
+services:
+  pulse:
+    user: "65532:65532"
+    command: ["--docker=proxy"]
+    cap_add: !reset []
+    group_add:
+      - "${DOCKER_GID:?Set the proxy socket group ID}"
+    volumes:
+      - type: bind
+        source: ${PULSE_PROXY_SOCKET:?Set an existing restricted proxy socket}
+        target: /run/pulse-engine/docker.sock
+        read_only: true
+        bind: { create_host_path: false }

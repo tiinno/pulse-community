@@ -1,0 +1,45 @@
+services:
+  pulse:
+    build: .
+    image: pulse-community:local
+    command: ["--docker=internal"]
+    network_mode: host
+    user: "0:0"
+    cap_add: [SETUID, SETGID]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      PULSE_HOST_MOUNTS: "1"
+      PULSE_POSTGRES_URL:
+      PULSE_REDIS_URL:
+      PULSE_PG_PORT:
+      PULSE_PG_DATABASE:
+      PULSE_PG_USER:
+      PULSE_PG_PASSWORD:
+      PULSE_REDIS_PORT:
+      PULSE_REDIS_USER:
+      PULSE_REDIS_PASSWORD:
+      PULSE_HEALTH_PORT:
+      PULSE_HEALTH_PATH:
+    volumes:
+      - type: bind
+        source: /proc/stat
+        target: /host/stat
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: /proc/meminfo
+        target: /host/meminfo
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${PULSE_DISK_ANCHOR:-/etc/issue}
+        target: /host/disk
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${PULSE_DOCKER_SOCKET:-/var/run/docker.sock}
+        target: /run/pulse-engine/docker.sock
+        read_only: true
+        bind: { create_host_path: false }

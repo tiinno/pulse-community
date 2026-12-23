@@ -1,0 +1,10 @@
+services:
+  pulse:
+    environment:
+      PULSE_LOKI_URL: ${PULSE_LOKI_URL:?set the private Loki push URL}
+      PULSE_LOG_CONTAINERS: ${PULSE_LOG_CONTAINERS:?set comma-separated names}
+    volumes:
+      - pulse_broker_offsets:/var/lib/pulse/broker
+
+volumes:
+  pulse_broker_offsets:

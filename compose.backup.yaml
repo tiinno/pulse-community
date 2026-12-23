@@ -1,0 +1,11 @@
+services:
+  pulse:
+    environment:
+      PULSE_BACKUP_FILE: /backup/latest
+      PULSE_BACKUP_MAX_AGE_SECONDS: ${PULSE_BACKUP_MAX_AGE_SECONDS:-86400}
+    volumes:
+      - type: bind
+        source: ${PULSE_BACKUP_PATH:?Set an existing dedicated marker directory}
+        target: /backup
+        read_only: true
+        bind: { create_host_path: false }

@@ -1,0 +1,10 @@
+**
+!Cargo.toml
+!Cargo.lock
+!src/
+!src/**/*.rs
+!tests/*.rs
+
+!agent/Cargo.toml
+!agent/src/
+!agent/src/**/*.rs

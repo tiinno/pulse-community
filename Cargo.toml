@@ -1,0 +1,17 @@
+[package]
+name = "tiinno-pulse-community"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[[bin]]
+name = "tiinno-pulse"
+path = "src/main.rs"
+
+[workspace]
+members = ["agent"]
+
+[dependencies]
+pulse-agent = { path = "agent" }
+tokio = { version = "1.55.0", features = ["rt", "macros"] }

@@ -1,0 +1,13 @@
+# Use with compose.yaml when the databases are on a trusted private bridge.
+services:
+  pulse:
+    network_mode: !reset null
+    networks: [services]
+    environment:
+      PULSE_SERVICE_NETWORK: "1"
+      PULSE_PG_HOST:
+      PULSE_REDIS_HOST:
+networks:
+  services:
+    external: true
+    name: ${PULSE_NETWORK:?Set PULSE_NETWORK to the existing private network name}
