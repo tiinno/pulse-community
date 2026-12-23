@@ -1,46 +1,72 @@
-# Tiinno Pulse Community
+<h1 align="center">Tiinno Pulse Community</h1>
 
-[![Security CI](https://github.com/tiinno/pulse-community/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/tiinno/pulse-community/actions/workflows/security.yml)
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+<p align="center">
+  <strong>Linux and Docker metrics from one Rust agent.</strong><br>
+  Scrape one endpoint with Prometheus. Forward selected container logs to Loki.
+</p>
 
-Monitor a Linux host and its Docker containers with one Rust agent. Pulse exposes
-Prometheus metrics on `127.0.0.1:9817` and can forward selected Docker logs to Loki.
-Keep using your existing Prometheus, Loki and Grafana for storage and dashboards.
+<p align="center">
+  <a href="https://github.com/tiinno/pulse-community/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/tiinno/pulse-community?color=087f8c"></a>
+  <a href="https://github.com/tiinno/pulse-community/actions/workflows/security.yml"><img alt="Security CI" src="https://github.com/tiinno/pulse-community/actions/workflows/security.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="Apache 2.0 license" src="https://img.shields.io/badge/license-Apache--2.0-4064ac"></a>
+</p>
 
-[Quick start](#quick-start) · [Configuration](docs/configuration.md) · [Grafana dashboard](dashboards/host.json) · [Releases](https://github.com/tiinno/pulse-community/releases) · [Security](SECURITY.md)
+<p align="center">
+  <a href="#quick-start"><strong>Quick start</strong></a> ·
+  <a href="#connect-prometheus-and-grafana">Grafana setup</a> ·
+  <a href="docs/configuration.md">Configuration</a> ·
+  <a href="https://github.com/tiinno/pulse-community/releases">Releases</a>
+</p>
 
-| Source | What Pulse reports | Enabled by default in Compose |
-| --- | --- | --- |
-| Linux | CPU usage, available and total memory, filesystem capacity, network byte counters | Yes |
-| Docker | Container state, CPU cores and memory by name and ID | Yes |
-| PostgreSQL and Redis | Database size, connections and activity, Redis memory and key counts | No |
-| HTTP and backups | Local HTTP response and latency, backup marker age and size | No |
-| Docker logs | Selected log streams sent to Loki with persistent read offsets | No |
+[![Grafana dashboard showing host CPU, memory, free disk space, memory by container and incoming and outgoing traffic](docs/host.png)](dashboards/host.json)
+
+*The included [Grafana dashboard](dashboards/host.json) with one hour of synthetic data.*
 
 ## Quick start
 
-Use Linux x86-64 with Docker Engine, BuildKit, Docker Compose v2 and curl.
-The standalone file builds from the public source pinned to v0.1.0. Allow
-several minutes for the first build. No registry login or local Rust install is needed.
+Run one Pulse container on a **Linux x86-64** host with Docker Engine, BuildKit,
+Docker Compose v2 and curl. Keep your existing Prometheus, Grafana and Loki.
+The Compose file starts only Pulse.
 
 > [!WARNING]
-> The default setup mounts the Docker socket. Pulse requests reads only, but
-> the mount itself cannot enforce Docker API permissions. Use a trusted host.
-> For host metrics without socket access, use the [native setup](#native-setup).
+> Use this setup on a trusted host. Pulse reads from the Docker socket, but a
+> read-only mount still allows privileged Docker API calls. For host metrics
+> alone, [run without the socket](#native-setup).
 
-In an empty directory, download and review the [Compose file](https://github.com/tiinno/pulse-community/releases/download/v0.1.0/compose.yaml).
+**1. Start Pulse** in an empty directory. The [Compose file](https://github.com/tiinno/pulse-community/releases/download/v0.1.0/compose.yaml)
+builds the image from the pinned v0.1.0 source. The first build can take a few
+minutes. You need neither a registry login nor a local Rust toolchain.
 
 ```sh
 curl -fLO https://github.com/tiinno/pulse-community/releases/download/v0.1.0/compose.yaml
 docker compose config --quiet
 docker compose up -d --wait
-curl -fsS http://127.0.0.1:9817/health
-curl -fsS http://127.0.0.1:9817/metrics
 ```
 
-Expect `ok` from the health endpoint. Check `tiinno_pulse_docker_up 1` in
-the metrics response to confirm Docker access. Run `docker compose down`
-in the same directory to stop Pulse. On Docker Desktop, host metrics describe the Linux VM.
+**2. Verify the agent and its Docker connection.**
+
+```sh
+curl -fsS http://127.0.0.1:9817/health
+curl -fsS http://127.0.0.1:9817/metrics | grep '^tiinno_pulse_docker_up '
+```
+
+Expect `ok` and `tiinno_pulse_docker_up 1`. The endpoints have no authentication.
+Keep the default loopback binding. To stop Pulse, run `docker compose down` in
+the same directory.
+
+## What you can monitor
+
+| Source | Measurements | Compose default |
+| --- | --- | --- |
+| Linux host | CPU usage, memory, filesystem capacity and network traffic | On |
+| Docker containers | State, CPU cores and memory by container name and ID | On |
+| [PostgreSQL and Redis](docs/configuration.md#postgresql-and-redis) | Database size, connections and activity, Redis memory and key counts | Off |
+| [HTTP probes](docs/configuration.md#host-and-probes) | Local service response and latency | Off |
+| [Backups](docs/configuration.md#backup-marker) | Age and size of the backup marker | Off |
+| [Docker logs](docs/configuration.md#docker-logs) | Selected streams forwarded to Loki with persistent read offsets | Off |
+
+See the [configuration guide](docs/configuration.md) and [example environment](.env.example)
+to enable optional collectors. On Docker Desktop, host metrics describe the Linux VM.
 
 ## Connect Prometheus and Grafana
 
@@ -54,10 +80,11 @@ For a separate container, see [private networking](docs/configuration.md#private
     - targets: ["127.0.0.1:9817"]
 ```
 
-Check `up{job="pulse"}` in Prometheus. Import [host.json](dashboards/host.json)
-in Grafana and select your Prometheus datasource. The six panels cover CPU,
-memory, disk, container memory, network receive and network transmit.
-Network rates require at least two samples.
+1. Reload Prometheus and check that `up{job="pulse"}` returns `1`.
+2. Download [host.json](dashboards/host.json) and import it in Grafana under **Dashboards → New → Import**.
+3. Select your Prometheus data source. Allow at least two scrapes for the network rates to appear.
+
+Try these queries in Grafana Explore.
 
 | Question | PromQL |
 | --- | --- |
@@ -82,6 +109,8 @@ cargo run --locked --release
 - **Metrics return HTTP 503.** Wait for the first CPU sample. If it persists, check host mounts and `docker compose logs pulse`.
 - **Docker socket rejected.** Check its ownership, permissions and read-only mount. Never make it world-writable.
 - **Registry asks for a login.** Use the source-build instructions above. Anonymous GHCR pulls are currently unavailable.
+
+## Contributing and security
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) to run tests or submit changes.
 Report vulnerabilities [privately](SECURITY.md). Licensed under [Apache-2.0](LICENSE).
