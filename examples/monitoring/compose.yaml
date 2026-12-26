@@ -10,7 +10,7 @@ services:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./alerts.yml:/etc/prometheus/alerts.yml:ro
   pulse:
-    image: ${PULSE_LAB_IMAGE:-ghcr.io/tiinno/pulse-community:v0.1.2}
+    image: ${PULSE_LAB_IMAGE:-ghcr.io/tiinno/pulse-community:v0.3.0}
     network_mode: service:prometheus
     read_only: true
     cap_drop: [ALL]
