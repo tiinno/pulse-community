@@ -15,6 +15,27 @@ Leave unused variables commented out. Empty values can be invalid. Docker
 operators can inspect container environments. Keep credentials out of issues,
 screenshots and command history.
 
+## Choose an installation
+
+| Need | Start with | Verify |
+| --- | --- | --- |
+| Try dashboards with no host access | [Compose lab](../examples/monitoring/README.md) | Run the included verifier |
+| Monitor Linux and containers | Base Compose file on a trusted host | Check the Docker collector and compare host counters |
+| Monitor databases on a private bridge | Add the network overlay | Scrape from the same private network |
+| Check the age of a marker file | Add the backup overlay | Compare with the file timestamp |
+| Migrate an existing Docker log stream | Use the Loki and Alloy overlays once | Compare markers before dropping the import mount |
+
+The lab uses its own Compose file. Never combine it with the host overlays.
+The base file grants Docker daemon access to the broker. A read-only socket
+mount alone cannot restrict Docker API methods. Use the external proxy
+overlay with a restricted socket when daemon isolation is required.
+
+Use a Compose implementation supporting `!reset` for the proxy and network
+overlays. From a checkout, run `python3 tests/compose_checks.py` to validate
+the example combinations with synthetic settings. This checks configuration
+only. Verify the real settings with `docker compose config --quiet` using the
+same file list as the install. Avoid sharing rendered configuration.
+
 ## Host and probes
 
 The base file uses host networking and reads Linux counters from the host.

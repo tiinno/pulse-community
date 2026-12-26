@@ -98,6 +98,13 @@ to enable optional collectors. On Docker Desktop, host metrics describe the Linu
 
 ## Connect Prometheus and Grafana
 
+For a trial, use the [three-container Compose lab](examples/monitoring/README.md).
+It provisions both dashboards and runs [sample alert rules](examples/monitoring/alerts.yml)
+without access to the Docker socket. For an existing installation, import the
+[collector dashboard](dashboards/collectors.json) alongside the host dashboard.
+Select the Prometheus data source and use the job name `pulse`. Empty optional panels
+are expected when the corresponding collector is disabled.
+
 Add this job under `scrape_configs` when Prometheus shares the host network namespace.
 For a separate container, see [private networking](docs/configuration.md#private-network).
 

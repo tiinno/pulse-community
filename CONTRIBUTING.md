@@ -22,6 +22,7 @@ cargo test --workspace --locked
 docker build --target checks .
 docker build -t pulse-community:local .
 python3 tests/local_checks.py target/debug/tiinno-pulse
+python3 tests/compose_checks.py
 python3 tests/broker_isolation.py
 python3 tests/databases.py
 ```
