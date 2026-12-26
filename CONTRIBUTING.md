@@ -27,5 +27,29 @@ python3 tests/databases.py
 ```
 
 The broker isolation test uses a mock Engine socket. The database integration
-test runs disposable PostgreSQL and Redis containers and reads Docker metrics
-through the local broker. Never run it against a shared production engine.
+test defaults to synthetic inputs in a private Docker network. It tests a
+PostgreSQL login failure and a Redis restart, including stale metric removal
+and recovery. The optional legacy mode `python3 tests/databases.py --host-compose`
+uses actual host mounts and the local broker. Run it only on a disposable engine.
+It is separate from the synthetic lab and is never selected by CI.
+
+## Reading the benchmark
+
+After the image build and fixture pulls, use Python 3.10+ and run
+`python3 tests/databases.py --benchmark --seconds 30 --rate 10`.
+The lab warms up until the expected host and database metrics are present.
+A separate client opens one connection per request at a target of 1-100
+requests per second for 5-300 seconds. Requests are sequential. Compare
+`achieved_rps` with `target_rps` before interpreting a slow run.
+
+- `scrapes` counts successful responses over `elapsed_s`. An invalid response
+  fails the run instead of contributing a timing.
+- `p50_ms` and `p95_ms` include DNS, connection setup and response transfer.
+- `samples` counts Docker stats observations of the agent alone during load.
+  `mean_cpu_percent` uses Docker's CPU scale (100% represents one core).
+  `median_mib` and `max_sampled_mib` use Docker's memory usage, not RSS.
+  Short spikes between samples can be missed.
+
+Keep the Docker version, CPU limits, image and load fixed across comparisons.
+Use longer runs and compare repeated measurements on an idle machine. The
+short CI run checks functionality only. It does not set a performance target.
