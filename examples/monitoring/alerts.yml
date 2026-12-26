@@ -1,0 +1,29 @@
+groups:
+  - name: pulse
+    interval: 1m
+    rules:
+      - alert: PulseScrapeFailed
+        expr: up{job="pulse"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Prometheus cannot scrape {{ $labels.instance }}"
+      - alert: PulseDiskLow
+        expr: |
+          (tiinno_pulse_disk_available_bytes{job="pulse"} /
+           tiinno_pulse_disk_total_bytes{job="pulse"} < 0.10)
+          and tiinno_pulse_disk_total_bytes{job="pulse"} > 0
+          and on(job, instance) up{job="pulse"} == 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Less than 10% disk space available on {{ $labels.instance }}"
+      - alert: PulseLogDeliveryFailed
+        expr: tiinno_pulse_loki_up{job="pulse"} == 0 and on(job, instance) up{job="pulse"} == 1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Check log delivery on {{ $labels.instance }}"

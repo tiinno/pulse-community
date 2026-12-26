@@ -1,0 +1,184 @@
+{
+  "title": "Pulse • Collector health",
+  "uid": "pulse-collectors",
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "source",
+        "label": "Prometheus",
+        "type": "datasource",
+        "query": "prometheus"
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Scrape health",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${source}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"pulse\"}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Scrape duration",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${source}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "scrape_duration_seconds{job=\"pulse\"}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Database collectors",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${source}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{job=\"pulse\",__name__=~\"tiinno_pulse_(redis|postgres)_up\"}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Docker and log collectors",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${source}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{job=\"pulse\",__name__=~\"tiinno_pulse_(docker|loki)_up\"}"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Log sources",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${source}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "tiinno_pulse_loki_sources{job=\"pulse\"}"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Log delivery and filtering",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${source}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "targets": [
+        {
+          "expr": "rate(tiinno_pulse_loki_sent_total{job=\"pulse\"}[5m])",
+          "legendFormat": "sent {{instance}}",
+          "refId": "A"
+        },
+        {
+          "expr": "rate(tiinno_pulse_loki_dropped_total{job=\"pulse\"}[5m])",
+          "legendFormat": "filtered {{instance}}",
+          "refId": "B"
+        }
+      ]
+    }
+  ]
+}

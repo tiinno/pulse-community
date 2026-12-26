@@ -1,0 +1,55 @@
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'up{job="pulse",instance="demo"}'
+        values: '1 0 0 0 1 1 1 1 1 1 1'
+      - series: 'up{job="other",instance="demo"}'
+        values: '0x10'
+      - series: 'tiinno_pulse_loki_up{job="pulse",instance="demo"}'
+        values: '1 0 0 0 0 0 0 1 1 1 1'
+      - series: 'tiinno_pulse_disk_total_bytes{job="pulse",instance="demo"}'
+        values: '100x10'
+      - series: 'tiinno_pulse_disk_available_bytes{job="pulse",instance="demo"}'
+        values: '9x9 10'
+      - series: 'up{job="pulse",instance="empty"}'
+        values: '1x10'
+      - series: 'tiinno_pulse_disk_total_bytes{job="pulse",instance="empty"}'
+        values: '0x10'
+      - series: 'tiinno_pulse_disk_available_bytes{job="pulse",instance="empty"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: PulseScrapeFailed
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: PulseScrapeFailed
+        exp_alerts:
+          - exp_labels: {job: pulse, instance: demo, severity: critical}
+            exp_annotations: {summary: "Prometheus cannot scrape demo"}
+      - eval_time: 4m
+        alertname: PulseScrapeFailed
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: PulseLogDeliveryFailed
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: PulseLogDeliveryFailed
+        exp_alerts:
+          - exp_labels: {job: pulse, instance: demo, severity: warning}
+            exp_annotations: {summary: "Check log delivery on demo"}
+      - eval_time: 7m
+        alertname: PulseLogDeliveryFailed
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: PulseDiskLow
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: PulseDiskLow
+        exp_alerts:
+          - exp_labels: {job: pulse, instance: demo, severity: warning}
+            exp_annotations: {summary: "Less than 10% disk space available on demo"}
+      - eval_time: 10m
+        alertname: PulseDiskLow
+        exp_alerts: []
