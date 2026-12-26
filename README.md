@@ -12,6 +12,7 @@
 </p>
 
 <p align="center">
+  <a href="#install-with-ai">Install with AI</a> ·
   <a href="#quick-start"><strong>Quick start</strong></a> ·
   <a href="#connect-prometheus-and-grafana">Grafana setup</a> ·
   <a href="docs/configuration.md">Configuration</a> ·
@@ -22,10 +23,27 @@
 
 *The included [Grafana dashboard](dashboards/host.json) with one hour of synthetic data.*
 
+## Install with AI
+
+Give this prompt to an assistant with terminal access on the target machine.
+For a test run, add “Use the isolated trial and remove it after verification.”
+
+```text
+Help me install Tiinno Pulse Community from https://github.com/tiinno/pulse-community.
+Read AGENTS.md and docs/ai-setup.md on the default branch first.
+Check the host, Docker context, port 9817 and existing monitoring services.
+Recommend the least access needed. Ask before granting Docker socket access,
+changing existing services or exposing a port. Keep secrets out of chat.
+Verify health and real metrics. Show what changed, what you could not test
+and how to undo only your changes.
+```
+
+See the [AI setup guide](docs/ai-setup.md) and [agent instructions](AGENTS.md).
+
 ## Quick start
 
 Run one Pulse container on a **Linux x86-64** host with Docker Engine,
-Docker Compose v2 and curl. Keep your existing Prometheus, Grafana and Loki.
+Docker Compose v2 or later and curl. Keep your existing Prometheus, Grafana and Loki.
 The Compose file starts only Pulse.
 
 > [!WARNING]
@@ -33,12 +51,12 @@ The Compose file starts only Pulse.
 > read-only mount still allows privileged Docker API calls. For host metrics
 > alone, [run without the socket](#native-setup).
 
-**1. Start Pulse** in an empty directory. The [Compose file](https://github.com/tiinno/pulse-community/releases/download/v0.1.1/compose.ghcr.yaml)
-pulls the [public v0.1.1 image](https://github.com/tiinno/pulse-community/pkgs/container/pulse-community)
+**1. Start Pulse** in an empty directory. The [Compose file](https://github.com/tiinno/pulse-community/releases/download/v0.1.2/compose.ghcr.yaml)
+pulls the [public v0.1.2 image](https://github.com/tiinno/pulse-community/pkgs/container/pulse-community)
 by version tag. No login, source checkout or local build is required.
 
 ```sh
-curl -fsSL https://github.com/tiinno/pulse-community/releases/download/v0.1.1/compose.ghcr.yaml -o compose.yaml
+curl -fsSL https://github.com/tiinno/pulse-community/releases/download/v0.1.2/compose.ghcr.yaml -o compose.yaml
 docker compose up -d --wait
 ```
 
@@ -58,10 +76,10 @@ the same directory.
 Pull the image directly if you already manage your own container configuration.
 
 ```sh
-docker pull ghcr.io/tiinno/pulse-community:v0.1.1
+docker pull ghcr.io/tiinno/pulse-community:v0.1.2
 ```
 
-Use the [Compose file](https://github.com/tiinno/pulse-community/releases/download/v0.1.1/compose.ghcr.yaml)
+Use the [Compose file](https://github.com/tiinno/pulse-community/releases/download/v0.1.2/compose.ghcr.yaml)
 as a reference for host mounts, networking and the Docker collector.
 
 ## What you can monitor
@@ -128,7 +146,7 @@ With Git and a current stable Rust toolchain, run the agent directly as a
 regular user. This starts host monitoring without mounting a Docker socket.
 
 ```sh
-git clone --branch v0.1.1 --depth 1 https://github.com/tiinno/pulse-community.git
+git clone --branch v0.1.2 --depth 1 https://github.com/tiinno/pulse-community.git
 cd pulse-community
 cargo run --locked --release
 ```
