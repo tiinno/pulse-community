@@ -18,6 +18,8 @@ jobs:
     name: Security / ${{ matrix.check }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # Only a main push waits for the exact post-merge approval.
+    environment: ${{ github.repository == 'tiinno/pulse-community' && github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.check == 'container' && 'source-review' || '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -29,6 +31,7 @@ jobs:
           persist-credentials: false
       - name: Run security checks
         env:
+          SOURCE_REVIEW: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.check == 'container' && secrets.SOURCE_REVIEW || '' }}
           REQUIRE_REVIEW: ${{ github.repository == 'tiinno/pulse-community' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) && matrix.check == 'container' && '1' || '0' }}
           REVIEWED_HEAD: ${{ vars.REVIEWED_HEAD }}
           BLOCKED_DIGESTS: ${{ github.event_name != 'pull_request' && matrix.check == 'container' && secrets.BLOCKED_DIGESTS || '' }}

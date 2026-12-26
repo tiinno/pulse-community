@@ -149,9 +149,23 @@ def check_tokens(data, tokens):
             require(digest(word) not in tokens, "Restricted identifier")
 
 
+def reviewed_head():
+    # Push jobs queue before the post-merge review. Only the protected environment
+    # supplies a receipt after review. Tags and manual releases still use the pin.
+    if os.getenv("GITHUB_EVENT_NAME") != "push" or os.getenv("GITHUB_REF") != "refs/heads/main":
+        return os.getenv("REVIEWED_HEAD")
+    sha = os.getenv("GITHUB_SHA", "")
+    run = os.getenv("GITHUB_RUN_ID", "")
+    policy = os.getenv("BLOCKED_DIGESTS", "")
+    require(re.fullmatch("[0-9a-f]{40}", sha) and run.isdecimal() and policy and
+            os.getenv("SOURCE_REVIEW") == f"{sha}:{run}:{digest(policy.encode())}",
+            "Missing or stale source review")
+    return sha
+
+
 def main():
     image, image_id, output, gitleaks = sys.argv[1:]
-    approved = os.getenv("REVIEWED_HEAD") if os.getenv("REQUIRE_REVIEW") == "1" else None
+    approved = reviewed_head() if os.getenv("REQUIRE_REVIEW") == "1" else None
     tokens = set(os.getenv("BLOCKED_DIGESTS", "").split())
     if os.getenv("REQUIRE_REVIEW") == "1":
         require(approved and tokens and all(re.fullmatch("[a-f0-9]{64}", t) for t in tokens),
