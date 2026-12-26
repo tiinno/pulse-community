@@ -102,6 +102,26 @@ Try these queries in Grafana Explore.
 | How many GiB are available on disk? | `tiinno_pulse_disk_available_bytes / 1024^3` |
 | Which containers are running? | `tiinno_pulse_container_state{state="running"} == 1` |
 
+## Test and benchmark locally
+
+Use a source checkout and a disposable Linux Docker Engine. The lab generates CPU,
+memory and disk fixtures, seeds temporary PostgreSQL and Redis instances, and
+checks recovery after database failures. No host ports or Docker socket mounts
+are needed in the lab containers.
+
+```sh
+docker build -t pulse-community:local .
+docker pull python:3.12-slim
+docker pull postgres:17-alpine
+docker pull redis:7.2
+python3 tests/databases.py
+python3 tests/databases.py --benchmark --seconds 30 --rate 10
+```
+
+The benchmark prints [JSON results](CONTRIBUTING.md#reading-the-benchmark)
+for the agent container. It measures HTTP scrapes against synthetic data.
+It does not measure Docker collection or log forwarding.
+
 ## Native setup
 
 With Git and a current stable Rust toolchain, run the agent directly as a
