@@ -43,6 +43,27 @@ class DistributionTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 scan(stamp)
 
+    def test_main_approval_is_bound_to_commit_run_and_policy(self):
+        from unittest.mock import patch
+        sha = "a" * 40
+        policy = "c" * 64
+        proof = f"{sha}:12:{gate.digest(policy.encode())}"
+        env = dict(GITHUB_EVENT_NAME="push", GITHUB_REF="refs/heads/main",
+                   GITHUB_SHA=sha, GITHUB_RUN_ID="12", REVIEWED_HEAD="b" * 40,
+                   BLOCKED_DIGESTS=policy, SOURCE_REVIEW=proof)
+        with patch.dict(os.environ, env, clear=True):
+            self.assertEqual(gate.reviewed_head(), sha)
+            for bad in ("", "b" + proof[1:], proof.replace(":12:", ":13:"), proof + "0"):
+                with patch.dict(os.environ, SOURCE_REVIEW=bad, REVIEWED_HEAD=sha):
+                    with self.assertRaises(SystemExit):
+                        gate.reviewed_head()
+            with patch.dict(os.environ, BLOCKED_DIGESTS="d" * 64):
+                with self.assertRaises(SystemExit):
+                    gate.reviewed_head()
+            for event, ref in (("workflow_dispatch", "refs/heads/main"), ("push", "refs/tags/v1.0.0")):
+                with patch.dict(os.environ, GITHUB_EVENT_NAME=event, GITHUB_REF=ref):
+                    self.assertEqual(gate.reviewed_head(), "b" * 40)
+
     def test_deleted_content_and_stale_approval(self):
         self.addCleanup(os.chdir, Path.cwd())
         os.chdir(self.root)
