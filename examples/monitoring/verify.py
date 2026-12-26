@@ -3,6 +3,7 @@ import json
 import math
 import os
 import time
+from pathlib import Path
 from urllib.request import Request, urlopen
 
 port = int(os.getenv("PULSE_LAB_PORT", "33000"))
@@ -16,12 +17,19 @@ def api(path, payload=None):
         return json.load(response)
 
 
-def check(uid, required):
+def check(filename, required):
+    path = Path(__file__).resolve().parents[2] / "dashboards" / filename
+    reference = json.loads(path.read_text(encoding="utf-8"))
+    uid = reference["uid"]
+    expected = {(panel["id"], target["refId"]): target["expr"]
+                for panel in reference["panels"] for target in panel["targets"]}
     dashboard = api("dashboards/uid/" + uid)["dashboard"]
     seen = set()
     for panel in dashboard["panels"]:
         for target in panel["targets"]:
             key = (panel["id"], target["refId"])
+            if key in seen or target["expr"] != expected.get(key):
+                raise RuntimeError(f"Unexpected query in {uid} {key}")
             now = int(time.time() * 1000)
             query = dict(target, datasource={"uid": "pulse-prom", "type": "prometheus"},
                          instant=True, range=False, intervalMs=15000, maxDataPoints=100)
@@ -38,10 +46,10 @@ def check(uid, required):
                 raise RuntimeError("Pulse scrape is down")
             seen.add(key)
             print(uid, panel["title"], key[1], len(numbers), "numeric samples")
-    if not required <= seen:
+    if seen != expected.keys() or not required <= seen:
         raise RuntimeError(f"Missing queries in {uid}")
 
 
 if __name__ == "__main__":
-    check("pulse-host", {(i, "A") for i in (1, 2, 3, 5, 6)})
-    check("pulse-collectors", {(1, "A"), (2, "A")})
+    check("host.json", {(i, "A") for i in (1, 2, 3, 5, 6)})
+    check("collectors.json", {(1, "A"), (2, "A")})
