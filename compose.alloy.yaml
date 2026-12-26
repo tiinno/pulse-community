@@ -1,0 +1,10 @@
+# Apply with compose.yaml and compose.loki.yaml for the initial handoff only.
+services:
+  pulse:
+    volumes:
+      - type: bind
+        source: ${PULSE_ALLOY_SOURCE:?choose a frozen Docker source directory containing positions.yml}
+        target: /run/alloy-positions
+        read_only: true
+        bind:
+          create_host_path: false

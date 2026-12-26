@@ -11,9 +11,6 @@ type Positions = BTreeMap<String, (String, i64)>;
 
 pub(super) fn load() -> io::Result<Positions> {
     let mut positions = Positions::new();
-    if super::policy().groups.is_empty() {
-        return Ok(positions);
-    }
     match fs::symlink_metadata(IMPORT) {
         Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(positions),
         Ok(m)
@@ -22,21 +19,35 @@ pub(super) fn load() -> io::Result<Positions> {
                     .is_some() => {}
         _ => return Err(io::Error::other("Expected read-only Alloy snapshot")),
     }
+    // Explicit selection imports a single frozen source directory. Applications
+    // with named groups retain their existing multi-source layout.
+    if super::policy().groups.is_empty() {
+        read_source(IMPORT, &mut positions)?;
+        if positions.is_empty() {
+            return Err(invalid());
+        }
+    }
     for group in super::policy().groups {
-        let dir = format!("{IMPORT}/loki.source.docker.{group}");
-        if !fs::symlink_metadata(&dir)?.is_dir() {
-            return Err(invalid());
-        }
-        let mut text = String::new();
-        crate::open_regular(format!("{dir}/positions.yml"))?
-            .take(1048577)
-            .read_to_string(&mut text)?;
-        if text.len() > 1048576 {
-            return Err(invalid());
-        }
-        parse(&text, &mut positions)?;
+        read_source(
+            &format!("{IMPORT}/loki.source.docker.{group}"),
+            &mut positions,
+        )?;
     }
     Ok(positions)
+}
+
+fn read_source(dir: &str, positions: &mut Positions) -> io::Result<()> {
+    if !fs::symlink_metadata(dir)?.is_dir() {
+        return Err(invalid());
+    }
+    let mut text = String::new();
+    crate::open_regular(format!("{dir}/positions.yml"))?
+        .take(1048577)
+        .read_to_string(&mut text)?;
+    if text.len() > 1048576 {
+        return Err(invalid());
+    }
+    parse(&text, positions)
 }
 
 fn invalid() -> io::Error {

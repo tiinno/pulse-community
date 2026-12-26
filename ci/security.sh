@@ -107,6 +107,7 @@ RULES
     export PULSE_FIXTURE_IMAGE=python@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
     docker pull "$PULSE_FIXTURE_IMAGE"
     python3 -B tests/broker_isolation.py
+    python3 -B tests/log_reliability.py
     export PULSE_TEST_POSTGRES=postgres@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     export PULSE_TEST_REDIS=redis@sha256:6a8e28edea75d4d5e9c98447447cc6c69f5ddb451f79177b10d76e877a6bdee5
     docker pull "$PULSE_TEST_POSTGRES"

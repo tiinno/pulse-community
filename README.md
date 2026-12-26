@@ -120,6 +120,14 @@ Try these queries in Grafana Explore.
 | How many GiB are available on disk? | `tiinno_pulse_disk_available_bytes / 1024^3` |
 | Which containers are running? | `tiinno_pulse_container_state{state="running"} == 1` |
 
+## Move Docker logs from Alloy
+
+The [migration guide](docs/configuration.md#move-a-docker-source-from-alloy)
+covers an opt-in handoff from one frozen Alloy Docker source. Pulse reads the
+snapshot without modifying it and checks the boundary second against Loki.
+Use a source build containing this feature. The earlier quick-start image
+does not support this handoff.
+
 ## Test and benchmark locally
 
 Use a source checkout and a disposable Linux Docker Engine. The lab generates CPU,
