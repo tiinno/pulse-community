@@ -13,7 +13,7 @@ docker compose up -d
 docker compose ps
 ```
 
-The default image is the published v0.1.2. To test a local build, set
+The default image is the published v0.3.0. To test a local build, set
 `PULSE_LAB_IMAGE` to its image name before starting. Keep the same shell and
 project name for cleanup. The only published port is Grafana on
 [127.0.0.1:33000](http://127.0.0.1:33000). Change the URL if you chose

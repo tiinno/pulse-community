@@ -22,7 +22,7 @@ specific Docker daemon, use `docker --context NAME` for each Docker command.
    `env | cut -d= -f1 | grep '^PULSE_'`. Start from a clean shell and
    a new directory. Existing variables and a local `.env` can enable collectors.
 4. Explain the intended changes. Use one route below. The examples pin
-   [v0.1.2](https://github.com/tiinno/pulse-community/releases/tag/v0.1.2).
+   [v0.3.0](https://github.com/tiinno/pulse-community/releases/tag/v0.3.0).
    Keep the image, Compose file and dashboard on the same release.
 
 ## Isolated trial
@@ -32,9 +32,9 @@ a Docker socket or published ports. This tests the agent inside the
 container. It cannot verify the physical host or Docker collector.
 
 ```sh
-docker pull ghcr.io/tiinno/pulse-community:v0.1.2
+docker pull ghcr.io/tiinno/pulse-community:v0.3.0
 cid=$(docker run -d --network none --read-only --cap-drop ALL \
-  --security-opt no-new-privileges ghcr.io/tiinno/pulse-community:v0.1.2)
+  --security-opt no-new-privileges ghcr.io/tiinno/pulse-community:v0.3.0)
 ```
 
 Keep the returned container ID in this shell. Wait four seconds for
