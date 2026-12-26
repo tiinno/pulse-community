@@ -93,3 +93,66 @@ Rotation, crashes and ambiguous delivery acknowledgements can cause loss or repl
 
 To combine options, pass all required `-f` arguments in one command.
 Use the same file list for `logs` and `down`. Avoid `down -v` if you need offsets.
+
+## Move a Docker source from Alloy
+
+Use this optional one-time procedure with a local build from this checkout.
+It requires the internal broker. Review the [Docker socket warning](../README.md#quick-start).
+With no import mount Pulse keeps its normal discovery behavior.
+
+### Before switching
+
+- Use a single Alloy Docker source. Its frozen directory must contain a regular
+  `positions.yml` file of at most 1 MiB. Only the following layout is supported.
+  The example uses a fictional full Docker ID and a Unix time in seconds.
+
+```yaml
+positions:
+  ? path: cursor-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    labels: '{__meta_docker_container_id="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", __meta_docker_container_name="/demo"}'
+  : "1767225600"
+```
+
+- Match the exact container names, full IDs and creation times. Do not recreate
+  or rename containers during import. Docker must still retain the log range.
+  For this procedure choose a fresh offsets volume. Never delete existing offsets.
+- Check that the same trusted Loki endpoint allows both push and range queries.
+  The old stream must match Pulse's labels, line text and nanosecond timestamps.
+  Pulse compares occurrences of each tuple, ignoring Loki's automatic
+  `detected_level`, `service_name` and `__stream_shard__` labels. Test with a
+  disposable stream first. Rewritten lines, different labels or delayed query
+  visibility can lead to replay.
+- Stop the previous writer, wait for its last batch to be visible, then copy
+  only that source's positions file into a dedicated frozen directory readable
+  by the broker worker (UID 65532). Keep the original state for rollback.
+  Never run both writers for the same stream.
+
+### Import and resume
+
+From the checkout, use the same isolated Compose project for both commands.
+Set the Loki address and source names for your environment.
+
+```sh
+export PULSE_LOG_CONTAINERS=demo
+export PULSE_LOKI_URL=http://127.0.0.1:3100/loki/api/v1/push
+export PULSE_ALLOY_SOURCE=/absolute/path/to/frozen-source
+docker compose -f compose.yaml -f compose.loki.yaml -f compose.alloy.yaml up -d --build
+```
+
+A missing file, unsafe mount or invalid checkpoint fails startup. Unmatched
+IDs, missing selected containers or a stale local offset prevent healthy log
+collection. Check `tiinno_pulse_loki_up` and `tiinno_pulse_loki_sources` in
+`/metrics`. Confirm that a new synthetic marker from each source appears once
+in Loki and that the boundary matches your retained sample before proceeding.
+Keep the snapshot mounted until catch-up is verified. Then recreate Pulse
+without the import overlay, keeping the same project and offsets volume.
+
+```sh
+docker compose -f compose.yaml -f compose.loki.yaml up -d --no-build --force-recreate
+```
+
+Verify a second marker after restart. Never use `down -v` for this procedure.
+If verification fails, stop Pulse first, preserve both sets of offsets and
+compare Loki with the source before resuming one writer. Resuming Alloy with
+an old cursor can replay events. This handoff cannot guarantee exactly-once
+delivery after a lost acknowledgement, crash, log rotation or partial ingestion.

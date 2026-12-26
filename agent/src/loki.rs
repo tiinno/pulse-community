@@ -232,6 +232,19 @@ struct Discovery {
 }
 
 impl Discovery {
+    fn migrating(&self) -> bool {
+        policy().groups.is_empty() && !self.imports.is_empty()
+    }
+
+    fn cursor(&self, id: &str, name: &str, created: i64) -> Result<i64, Error> {
+        match self.imports.get(id) {
+            Some((saved_name, stamp)) if saved_name == name && *stamp >= created => Ok(*stamp),
+            Some(_) => Err("Alloy identity or creation time mismatch".into()),
+            None if self.migrating() => Err("Missing Alloy cursor".into()),
+            None => Ok(self.started.max(created).min(now())),
+        }
+    }
+
     async fn refresh(&self, sources: &mut Vec<Source>) -> Result<(), Error> {
         let targets = crate::docker::Engine::broker().log_targets().await?;
         let mut next = Vec::new();
@@ -249,14 +262,16 @@ impl Discovery {
                 next.push(sources.swap_remove(index));
                 continue;
             }
-            let since = match self.imports.get(&target.id) {
-                Some((saved_name, stamp)) if saved_name == name => *stamp,
-                Some(_) => return Err("Alloy identity mismatch".into()),
-                None => self.started.max(target.created).min(now()),
-            };
+            let since = self.cursor(&target.id, name, target.created)?;
             let mut source = Source::open(name, &target.id, pipeline, since)?;
+            if self.migrating() && source.since < since {
+                return Err("Offset predates Alloy snapshot".into());
+            }
             source.imported = source.since == since && self.imports.contains_key(&target.id);
             next.push(source);
+        }
+        if self.migrating() && next.len() != self.selection.split(',').count() {
+            return Err("Incomplete Alloy migration inventory".into());
         }
         *sources = next;
         Ok(())
@@ -537,6 +552,25 @@ pub fn format_line(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn snapshot_requires_exact_identity_and_a_live_cursor() {
+        let entries = BTreeMap::from([("a".repeat(64), ("api".into(), 101))]);
+        let source = Discovery {
+            selection: "api".into(),
+            imports: entries,
+            started: 200,
+        };
+        assert_eq!(source.cursor(&"a".repeat(64), "api", 1).unwrap(), 101);
+        assert!(source.cursor(&"a".repeat(64), "other", 1).is_err());
+        assert!(source.cursor(&"b".repeat(64), "api", 1).is_err());
+        assert!(source.cursor(&"a".repeat(64), "api", 102).is_err());
+        let fresh = Discovery {
+            imports: BTreeMap::new(),
+            ..source
+        };
+        assert_eq!(fresh.cursor(&"b".repeat(64), "api", 1).unwrap(), 200);
+    }
+
     #[test]
     fn explicit_selection_and_filtering() {
         let t: Target =

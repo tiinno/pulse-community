@@ -33,6 +33,18 @@ and recovery. The optional legacy mode `python3 tests/databases.py --host-compos
 uses actual host mounts and the local broker. Run it only on a disposable engine.
 It is separate from the synthetic lab and is never selected by CI.
 
+## Log reliability
+
+Build the local image and pull the Python fixture as above. Then run
+`python3 tests/log_reliability.py` on a disposable Linux Docker Engine.
+The fixture serves a Unix socket and a loopback Loki double with no external
+network. It compares the entire ordered timestamp and message sequence,
+including identical events, a quiet twelve-hour gap in the generated timeline,
+a truncated Docker frame, query and push failures, and a restart without
+the import mount. It also rejects writable snapshots. No live Alloy, Docker
+logs, or Loki credentials are needed. This tests the documented input contract,
+not every Alloy version or the durability of a deployed Loki cluster.
+
 ## Reading the benchmark
 
 After the image build and fixture pulls, use Python 3.10+ and run
