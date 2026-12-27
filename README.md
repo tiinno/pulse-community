@@ -25,7 +25,7 @@
 
 ## Quick start
 
-**Linux x86-64 · [v0.3.0](https://github.com/tiinno/pulse-community/releases/tag/v0.3.0) · [Public Docker image](https://github.com/tiinno/pulse-community/pkgs/container/pulse-community)**
+**Linux x86-64 · [v1.0.0](https://github.com/tiinno/pulse-community/releases/tag/v1.0.0) · [Public Docker image](https://github.com/tiinno/pulse-community/pkgs/container/pulse-community)**
 
 No GitHub login, Rust toolchain or source build required. Choose one setup.
 
@@ -42,9 +42,9 @@ This trial has no host mounts, Docker socket or published ports. The metrics
 describe the container environment. Run these commands in one shell.
 
 ```sh
-docker pull ghcr.io/tiinno/pulse-community:v0.3.0
+docker pull ghcr.io/tiinno/pulse-community:v1.0.0
 cid=$(docker run -d --rm --network none --read-only --cap-drop ALL \
-  --security-opt no-new-privileges ghcr.io/tiinno/pulse-community:v0.3.0)
+  --security-opt no-new-privileges ghcr.io/tiinno/pulse-community:v1.0.0)
 sleep 5
 docker exec "$cid" wget -qO- http://127.0.0.1:9817/health
 docker exec "$cid" wget -qO- http://127.0.0.1:9817/metrics |
@@ -61,13 +61,13 @@ Start in a clean shell with port 9817 free. This runs one agent alongside
 your existing monitoring services.
 
 > [!WARNING]
-> The [release Compose file](https://github.com/tiinno/pulse-community/releases/download/v0.3.0/compose.ghcr.yaml)
+> The [release Compose file](https://github.com/tiinno/pulse-community/releases/download/v1.0.0/compose.ghcr.yaml)
 > uses host networking and mounts the Docker socket. Even a read-only socket
 > mount permits privileged Docker API calls. Review the file before starting.
 
 ```sh
 mkdir pulse-community && cd pulse-community &&
-  curl -fsSL https://github.com/tiinno/pulse-community/releases/download/v0.3.0/compose.ghcr.yaml -o compose.yaml &&
+  curl -fsSL https://github.com/tiinno/pulse-community/releases/download/v1.0.0/compose.ghcr.yaml -o compose.yaml &&
   docker compose config --quiet
 ```
 
@@ -150,7 +150,7 @@ Try these queries in Grafana Explore.
 The [migration guide](docs/configuration.md#move-a-docker-source-from-alloy)
 covers an opt-in handoff from one frozen Alloy Docker source. Pulse reads the
 snapshot without modifying it and checks the boundary second against Loki.
-The v0.3.0 image supports this handoff. The base Compose file leaves logs
+The v1.0.0 image supports this handoff. The base Compose file leaves logs
 disabled. Follow the migration guide for the required overlays and checks.
 
 ## Test and benchmark locally
@@ -179,7 +179,7 @@ With Git and a current stable Rust toolchain, run the agent directly as a
 regular user. This starts host monitoring without mounting a Docker socket.
 
 ```sh
-git clone --branch v0.3.0 --depth 1 https://github.com/tiinno/pulse-community.git
+git clone --branch v1.0.0 --depth 1 https://github.com/tiinno/pulse-community.git
 cd pulse-community
 cargo run --locked --release
 ```

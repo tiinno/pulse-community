@@ -129,6 +129,16 @@ def docker(*args, stdin=None):
                           text=True, timeout=45).stdout.strip()
 
 
+def stop_agent(cid, phase):
+    started = time.monotonic()
+    docker("stop", "--time", "10", cid)
+    elapsed = time.monotonic() - started
+    state = docker("inspect", "-f", "{{.State.ExitCode}} {{.State.OOMKilled}}", cid)
+    print(f"{phase}: docker stop elapsed {elapsed:.3f}s, exit/OOM {state}", flush=True)
+    assert state == "0 false", f"{phase}: expected a clean agent exit"
+    assert elapsed < 10, f"{phase}: stop exceeded 10 seconds"
+
+
 def trial():
     with ExitStack() as cleanup:
         def volume():
@@ -173,7 +183,8 @@ def trial():
         wait(lambda: docker("exec", server, "sh", "-c", "cat /lab/count 2>/dev/null || true") == "103")
         path = f"{OFFSET}/{CID}.offset"
         wait(lambda: int(docker("exec", "-u", "65532:988", first, "cat", path)) > start + 43195)
-        docker("stop", "-t", "3", first)
+        stop_agent(first, "After Alloy import")
+        assert docker("exec", server, "cat", "/lab/count") == "103"
         # Seed the next unread second before the new process exists. A reset
         # to discovery time would skip it. Keep the snapshot unmounted.
         docker("run", "--rm", "--pull=never", "--network", "none", "--read-only",
@@ -184,7 +195,8 @@ def trial():
         time.sleep(2)
         second = launch(*agent_args)
         wait(lambda: docker("exec", server, "cat", "/lab/count") == "104")
-        docker("stop", "-t", "3", second)
+        stop_agent(second, "After restart")
+        assert docker("exec", server, "cat", "/lab/count") == "104"
         assert docker("inspect", "-f", "{{.State.Running}}", server) == "true"
         print("104/104 events in order including repeated values, retry, quiet interval and restart")
 
